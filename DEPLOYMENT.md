@@ -58,6 +58,8 @@ Mirrors code from the private repo to the public mirror
 ### Prepare Release (`prepare-release.yml`)
 
 Manually triggered workflow that opens a release pull request.
+A manual run shows the requested tag in the Actions run list (for example,
+`Prepare release v0.5.0`).
 
 | Trigger | Purpose |
 |---|---|
