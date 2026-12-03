@@ -27,7 +27,7 @@ jobs:
       contents: write
 
   test:
-    name: Lint and test
+    name: Lint, test, and build
     needs: tag
     # Only run when a release-bump PR was merged, or on manual dispatch.
     if: >-
@@ -45,8 +45,11 @@ jobs:
       - name: Lint
         run: DOCKER_BUILDKIT=1 docker build --progress plain --target lint-output .
 
-      - name: Test
-        run: DOCKER_BUILDKIT=1 docker build --progress plain --target test-output .
+      # `build-output` inherits the `test` stage (go test -race) and adds
+      # `go build`, so the release job verifies the build and the `build`
+      # result in the Slack notification reflects a real compile.
+      - name: Test and build
+        run: DOCKER_BUILDKIT=1 docker build --progress plain --target build-output .
 
   mirror-and-release:
     needs: [tag, test]
@@ -67,9 +70,10 @@ jobs:
 
   notify:
     name: Notify
-    # `test` is the build job in this repo. It must be in `needs`: a build
-    # failure otherwise leaves mirror-and-release skipped and this success-only
-    # job silent. `always()` + the `tag` guard report the failure instead.
+    # `test` runs lint, tests and `go build` (target `build-output`). It must
+    # be in `needs`: a build failure otherwise leaves mirror-and-release
+    # skipped and this success-only job silent. `always()` + the `tag` guard
+    # report the failure instead.
     needs: [tag, test, mirror-and-release]
     if: ${{ always() && needs.tag.result == 'success' }}
     runs-on: team-extensions
