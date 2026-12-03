@@ -93,9 +93,9 @@ Jobs (sequential, each depends on the previous):
 | Job | Runner | Purpose |
 |---|---|---|
 | `tag` | `team-extensions` (shared workflow) | Parse CHANGELOG, create `v{version}` tag |
-| `test` | `team-extensions` | Lint and test via Docker (only on merged release-bump PRs or manual dispatch) |
+| `test` | `team-extensions` | Lint, test, and build via Docker (only on merged release-bump PRs or manual dispatch) |
 | `mirror-and-release` | `team-extensions` (shared workflow) | Mirror tag to public repo, create assetless GitHub Release |
-| `notify` | `team-extensions` (shared action) | Slack notification |
+| `notify` | `team-extensions` (shared action) | Slack notification of success or failure |
 
 There is no npm publish step — `go-webext` is a Go module. Consumers install
 it via `go install github.com/adguardteam/go-webext@v{version}`.
@@ -109,7 +109,7 @@ it via `go install github.com/adguardteam/go-webext@v{version}`.
 | 1 | Developer | Go to **Actions → Prepare release → Run workflow**, enter tag (e.g., `v0.5.0`) |
 | 2 | CI | Opens PR: `release-bump/v0.5.0` → `master` with finalized `CHANGELOG.md` |
 | 3 | Reviewer | Review the PR body (shows changelog section), approve, merge |
-| 4 | CI | `publish-release.yml` auto-fires: creates tag `v0.5.0` → lint → test → mirror + GitHub Release → Slack |
+| 4 | CI | `publish-release.yml` auto-fires: creates tag `v0.5.0` → lint → test + build → mirror + GitHub Release → Slack |
 | 5 | Developer | Verify the version is installable: `go install github.com/adguardteam/go-webext@v0.5.0` |
 <!-- markdownlint-disable MD029 -->
 
@@ -134,17 +134,20 @@ Prepare release (manual)
 
 ## Notifications
 
-Successful releases post to Slack via the shared
+The `notify` job posts the release outcome to Slack via the shared
 `AdGuardSoftwareLimited/actions/actions/slack` action.
 
 | Parameter | Value |
 |---|---|
 | **Channel** | `#adguard-extension-vcs` |
 | **Product name** | `@adguard/go-webext` |
-| **Message** | `released` |
+| **Success message** | `:white_check_mark: … released` (`color=good`) |
+| **Failure message** | `:x: … release failed (build: …, release: …)` (`color=danger`) |
 
-Slack notification failures are non-blocking — the release continues
-even if Slack is unreachable.
+A failed `tag` is also reported, with an `unknown` version. A skipped `tag`
+(for example, a non-release PR close) stays silent. The job runs on failure or
+skip but not when the run is cancelled. Slack notification failures are
+non-blocking — the release continues even if Slack is unreachable.
 
 ## Environment Variables
 

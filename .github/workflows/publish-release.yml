@@ -1,8 +1,8 @@
 name: Publish release
 
 description: >-
-  Tags the release commit, lints and tests via Docker, mirrors to the public
-  repo, creates an assetless GitHub Release, and notifies Slack.
+  Tags the release commit, lints, tests, and builds via Docker, mirrors to the
+  public repo, creates an assetless GitHub Release, and notifies Slack.
 
 on:
   # Release PRs are always internal (created by prepare-release.yml).
@@ -27,7 +27,7 @@ jobs:
       contents: write
 
   test:
-    name: Lint and test
+    name: Lint, test, and build
     needs: tag
     # Only run when a release-bump PR was merged, or on manual dispatch.
     if: >-
@@ -45,8 +45,11 @@ jobs:
       - name: Lint
         run: DOCKER_BUILDKIT=1 docker build --progress plain --target lint-output .
 
-      - name: Test
-        run: DOCKER_BUILDKIT=1 docker build --progress plain --target test-output .
+      # `build-output` inherits the `test` stage (go test -race) and adds
+      # `go build`, so the release job verifies the build and the `build`
+      # result in the Slack notification reflects a real compile.
+      - name: Test and build
+        run: DOCKER_BUILDKIT=1 docker build --progress plain --target build-output .
 
   mirror-and-release:
     needs: [tag, test]
@@ -67,13 +70,37 @@ jobs:
 
   notify:
     name: Notify
-    needs: [tag, mirror-and-release]
-    if: needs.mirror-and-release.result == 'success'
+    # `test` runs lint, tests and `go build` (target `build-output`). It must
+    # be in `needs`: a build failure otherwise leaves mirror-and-release
+    # skipped and this success-only job silent. `!cancelled()` reports failures
+    # without reacting to a cancelled run; a skipped `tag` (non-release PR
+    # close) stays silent and a failed `tag` is reported with an `unknown`
+    # version.
+    needs: [tag, test, mirror-and-release]
+    if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
     steps:
+      - name: Build message
+        id: msg
+        env:
+          TAG: ${{ needs.tag.outputs.tag || 'unknown' }}
+          BUILD_RESULT: ${{ needs.test.result }}
+          RELEASE_RESULT: ${{ needs.mirror-and-release.result }}
+        run: |
+          set -euo pipefail
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          if [ "$BUILD_RESULT" = "success" ] && [ "$RELEASE_RESULT" = "success" ]; then
+            printf 'text=:white_check_mark: *@adguard/go-webext* *%s* released — <%s|view run>\n' \
+              "$TAG" "$run_url" >> "$GITHUB_OUTPUT"
+            echo "color=good" >> "$GITHUB_OUTPUT"
+          else
+            printf 'text=:x: *@adguard/go-webext* *%s* release failed (build: %s, release: %s) — <%s|run>\n' \
+              "$TAG" "$BUILD_RESULT" "$RELEASE_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
+            echo "color=danger" >> "$GITHUB_OUTPUT"
+          fi
       - name: Send Slack notification
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':white_check_mark: *@adguard/go-webext* *${{ needs.tag.outputs.tag }}* released — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: good
+          message: ${{ steps.msg.outputs.text }}
+          color: ${{ steps.msg.outputs.color }}

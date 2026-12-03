@@ -149,8 +149,8 @@ The package is developed in the private repository
     2. **Merge the PR** — Review and merge the release PR. The
        `publish-release.yml` workflow triggers automatically on merge,
        reads the latest version from `CHANGELOG.md`, creates the
-       matching `v{version}` tag, lints and tests via Docker, mirrors
-       to the public repo, creates an assetless GitHub Release, and
+       matching `v{version}` tag, lints, tests, and builds via Docker,
+       mirrors to the public repo, creates an assetless GitHub Release, and
        sends a Slack notification.
 - **Manual release**: `publish-release.yml` can also be triggered
   manually via `workflow_dispatch` with a ref input (useful for
