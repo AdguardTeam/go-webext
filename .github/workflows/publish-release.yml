@@ -67,13 +67,27 @@ jobs:
 
   notify:
     name: Notify
-    needs: [tag, mirror-and-release]
-    if: needs.mirror-and-release.result == 'success'
+    # `test` is the build job in this repo. It must be in `needs`: a build
+    # failure otherwise leaves mirror-and-release skipped and this success-only
+    # job silent. `always()` + the `tag` guard report the failure instead.
+    needs: [tag, test, mirror-and-release]
+    if: ${{ always() && needs.tag.result == 'success' }}
     runs-on: team-extensions
     steps:
+      - name: Build message
+        id: msg
+        run: |
+          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if [ "${{ needs.test.result }}" = "success" ] && [ "${{ needs.mirror-and-release.result }}" = "success" ]; then
+            echo "text=:white_check_mark: *@adguard/go-webext* *${{ needs.tag.outputs.tag }}* released — <${run_url}|view run>" >> "$GITHUB_OUTPUT"
+            echo "color=good" >> "$GITHUB_OUTPUT"
+          else
+            echo "text=:cross-mark: *@adguard/go-webext* *${{ needs.tag.outputs.tag }}* release failed (build: ${{ needs.test.result }}, release: ${{ needs.mirror-and-release.result }}) — <${run_url}|run>" >> "$GITHUB_OUTPUT"
+            echo "color=danger" >> "$GITHUB_OUTPUT"
+          fi
       - name: Send Slack notification
         uses: AdGuardSoftwareLimited/actions/actions/slack@master
         with:
           channel: '#adguard-extension-vcs'
-          message: ':white_check_mark: *@adguard/go-webext* *${{ needs.tag.outputs.tag }}* released — <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|view run>'
-          color: good
+          message: ${{ steps.msg.outputs.text }}
+          color: ${{ steps.msg.outputs.color }}
