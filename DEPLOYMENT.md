@@ -109,7 +109,7 @@ it via `go install github.com/adguardteam/go-webext@v{version}`.
 | 1 | Developer | Go to **Actions → Prepare release → Run workflow**, enter tag (e.g., `v0.5.0`) |
 | 2 | CI | Opens PR: `release-bump/v0.5.0` → `master` with finalized `CHANGELOG.md` |
 | 3 | Reviewer | Review the PR body (shows changelog section), approve, merge |
-| 4 | CI | `publish-release.yml` auto-fires: creates tag `v0.5.0` → lint → test → mirror + GitHub Release → Slack |
+| 4 | CI | `publish-release.yml` auto-fires: creates tag `v0.5.0` → lint → test + build → mirror + GitHub Release → Slack |
 | 5 | Developer | Verify the version is installable: `go install github.com/adguardteam/go-webext@v0.5.0` |
 <!-- markdownlint-disable MD029 -->
 
