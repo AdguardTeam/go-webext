@@ -93,7 +93,7 @@ Jobs (sequential, each depends on the previous):
 | Job | Runner | Purpose |
 |---|---|---|
 | `tag` | `team-extensions` (shared workflow) | Parse CHANGELOG, create `v{version}` tag |
-| `test` | `team-extensions` | Lint and test via Docker (only on merged release-bump PRs or manual dispatch) |
+| `test` | `team-extensions` | Lint, test, and build via Docker (only on merged release-bump PRs or manual dispatch) |
 | `mirror-and-release` | `team-extensions` (shared workflow) | Mirror tag to public repo, create assetless GitHub Release |
 | `notify` | `team-extensions` (shared action) | Slack notification of success or failure |
 

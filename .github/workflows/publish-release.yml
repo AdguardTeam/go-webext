@@ -1,8 +1,8 @@
 name: Publish release
 
 description: >-
-  Tags the release commit, lints and tests via Docker, mirrors to the public
-  repo, creates an assetless GitHub Release, and notifies Slack.
+  Tags the release commit, lints, tests, and builds via Docker, mirrors to the
+  public repo, creates an assetless GitHub Release, and notifies Slack.
 
 on:
   # Release PRs are always internal (created by prepare-release.yml).
