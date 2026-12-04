@@ -66,11 +66,24 @@ jobs:
     permissions:
       contents: write
 
-  mirror:
-    # Mirrors the repo (including the tag) to the public mirror. Split from
-    # the release so the release job can carry the github-release approval
-    # gate while the code mirror stays unattended.
+  approve-release:
+    # The public side of the release waits here for the github-release
+    # environment approval (required reviewers: extensions team, managed by
+    # terraform-github). The mirror push and the public release both depend on
+    # this job, so the tag never reaches the public repository before an
+    # extensions-team reviewer approves.
     needs: [tag, test]
+    runs-on: team-extensions
+    environment: github-release
+    steps:
+      - name: Confirm the approval
+        run: echo "Release approved; proceeding with the public mirror and release"
+
+  mirror:
+    # Mirrors the repo (including the tag) to the public mirror. It waits for
+    # the github-release approval, so the release tag never reaches the public
+    # repository before a reviewer approves.
+    needs: [tag, test, approve-release]
     uses: AdGuardSoftwareLimited/actions/.github/workflows/mirror.yml@master
     with:
       team: extensions
@@ -89,17 +102,15 @@ jobs:
 
   release-public:
     # Creates the GitHub Release on the public mirror after the mirror push.
-    # The github-release environment (required reviewers: extensions team,
-    # managed by terraform-github) pauses the job until a reviewer approves,
-    # so a release never goes public unattended.
-    needs: [tag, test, mirror]
+    # The approve-release job already holds the github-release approval, so
+    # nothing public happens before a reviewer approves.
+    needs: [tag, test, gh-release, mirror]
     uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
     with:
       team: extensions
       target_repo: AdguardTeam/go-webext
       tag_name: ${{ needs.tag.outputs.tag }}
       body: ${{ needs.tag.outputs.changelog }}
-      environment: github-release
     secrets: inherit
     # `contents: write` — create the GitHub Release on the public repo
     # `id-token: write` — Octopass token for the target repository
@@ -115,7 +126,7 @@ jobs:
     # without reacting to a cancelled run; a skipped `tag` (non-release PR
     # close) stays silent and a failed `tag` is reported with an `unknown`
     # version.
-    needs: [tag, test, gh-release, mirror, release-public]
+    needs: [tag, test, approve-release, gh-release, mirror, release-public]
     if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
     steps:
@@ -124,18 +135,20 @@ jobs:
         env:
           TAG: ${{ needs.tag.outputs.tag || 'unknown' }}
           BUILD_RESULT: ${{ needs.test.result }}
+          APPROVAL_RESULT: ${{ needs.approve-release.result }}
+          MIRROR_RESULT: ${{ needs.mirror.result }}
           PRIVATE_RELEASE_RESULT: ${{ needs.gh-release.result }}
           RELEASE_RESULT: ${{ needs.release-public.result }}
         run: |
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          if [ "$BUILD_RESULT" = "success" ] && [ "$PRIVATE_RELEASE_RESULT" = "success" ] && [ "$RELEASE_RESULT" = "success" ]; then
+          if [ "$BUILD_RESULT" = "success" ] && [ "$PRIVATE_RELEASE_RESULT" = "success" ] && [ "$MIRROR_RESULT" = "success" ] && [ "$RELEASE_RESULT" = "success" ]; then
             printf 'text=:white_check_mark: *@adguard/go-webext* *%s* released (private repo + public mirror) — <%s|view run>\n' \
               "$TAG" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=good" >> "$GITHUB_OUTPUT"
           else
-            printf 'text=:x: *@adguard/go-webext* *%s* release failed (build: %s, private release: %s, release: %s) — <%s|run>\n' \
-              "$TAG" "$BUILD_RESULT" "$PRIVATE_RELEASE_RESULT" "$RELEASE_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
+            printf 'text=:x: *@adguard/go-webext* *%s* release failed (build: %s, approval: %s, private release: %s, mirror: %s, release: %s) — <%s|run>\n' \
+              "$TAG" "$BUILD_RESULT" "$APPROVAL_RESULT" "$PRIVATE_RELEASE_RESULT" "$MIRROR_RESULT" "$RELEASE_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=danger" >> "$GITHUB_OUTPUT"
           fi
       - name: Send Slack notification

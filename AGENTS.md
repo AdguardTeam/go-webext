@@ -150,8 +150,11 @@ The package is developed in the private repository
        `publish-release.yml` workflow triggers automatically on merge,
        reads the latest version from `CHANGELOG.md`, creates the
        matching `v{version}` tag, lints, tests, and builds via Docker,
-       mirrors to the public repo, creates an assetless GitHub Release, and
-       sends a Slack notification.
+       creates the private assetless GitHub Release, waits for an
+       extensions-team approval on the `github-release` environment, then
+       mirrors to the public repo, creates the public assetless GitHub
+       Release, and sends a Slack notification. Releases are forward-only:
+       no backfill of old versions.
 - **Manual release**: `publish-release.yml` can also be triggered
   manually via `workflow_dispatch` with a ref input (useful for
   re-running a failed release).
