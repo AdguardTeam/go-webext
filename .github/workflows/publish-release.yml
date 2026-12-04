@@ -70,10 +70,10 @@ jobs:
   approve-release:
     # The public side of the release waits here for the github-release
     # environment approval (required reviewers: extensions team, managed by
-    # terraform-github). The mirror push and the public release both depend on
-    # this job, so the tag never reaches the public repository before an
-    # extensions-team reviewer approves.
-    needs: [tag, test]
+    # terraform-github). It also waits for the private release of record, so a
+    # failed private release blocks the tag push. The mirror and the public
+    # release both depend on this job.
+    needs: [tag, test, gh-release]
     runs-on: team-extensions
     environment: github-release
     steps:

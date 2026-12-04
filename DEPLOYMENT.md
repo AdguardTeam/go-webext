@@ -9,8 +9,8 @@ The package is developed in the private repository
 `AdguardTeam/go-webext`. The Go module path
 (`github.com/adguardteam/go-webext`) points to the public mirror so that
 `go install` works for external consumers. Two assetless GitHub Releases are
-created from the change onward (forward-only): the release of record in this repository and the
-public release on the mirror.
+created from the change onward (forward-only): the release of record in this
+repository and the public release on the mirror.
 
 ## Table of Contents
 
