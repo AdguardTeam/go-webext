@@ -89,6 +89,9 @@ jobs:
     with:
       team: extensions
       target_repo: git@github.com:AdguardTeam/go-webext.git
+      # Publish this release's tag only, never every tag in the private repo:
+      # a tag whose approval was withheld must not go public with the next one.
+      refspecs: '+refs/heads/*:refs/heads/* +refs/notes/*:refs/notes/* +refs/tags/${{ needs.tag.outputs.tag }}:refs/tags/${{ needs.tag.outputs.tag }}'
       # Keep the mirror's own workflows untouched, as mirror-and-release did.
       disable_workflows_target: 'none'
       disable_workflows_source: 'none'
