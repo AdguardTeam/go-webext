@@ -1,8 +1,9 @@
 name: Publish release
 
 description: >-
-  Tags the release commit, lints, tests, and builds via Docker, mirrors to the
-  public repo, creates an assetless GitHub Release, and notifies Slack.
+  Tags the release commit, lints, tests, and builds via Docker, creates an
+  assetless GitHub Release in this private repository, mirrors to the public
+  repo, creates the public GitHub Release after approval, and notifies Slack.
 
 on:
   # Release PRs are always internal (created by prepare-release.yml).
@@ -51,20 +52,58 @@ jobs:
       - name: Test and build
         run: DOCKER_BUILDKIT=1 docker build --progress plain --target build-output .
 
-  mirror-and-release:
+  gh-release:
+    # Creates the GitHub Release in this private repository (the release of
+    # record). Assetless, like the public release: the CLI ships from source.
+    # Forward-only: enabled from the next release on.
     needs: [tag, test]
-    uses: AdGuardSoftwareLimited/actions/.github/workflows/mirror-and-release.yml@master
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
     with:
       team: extensions
-      target_repo: AdguardTeam/go-webext
-      tag: ${{ needs.tag.outputs.tag }}
-      changelog: ${{ needs.tag.outputs.changelog }}
+      tag_name: ${{ needs.tag.outputs.tag }}
+      body: ${{ needs.tag.outputs.changelog }}
+    # `contents: write` — create the release
+    permissions:
+      contents: write
+
+  mirror:
+    # Mirrors the repo (including the tag) to the public mirror. Split from
+    # the release so the release job can carry the github-release approval
+    # gate while the code mirror stays unattended.
+    needs: [tag, test]
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/mirror.yml@master
+    with:
+      team: extensions
+      target_repo: git@github.com:AdguardTeam/go-webext.git
+      # Keep the mirror's own workflows untouched, as mirror-and-release did.
+      disable_workflows_target: 'none'
+      disable_workflows_source: 'none'
     secrets: inherit
     # `actions: write` — disable workflows in the public mirror
-    # `contents: write` — create GitHub Release on public repo
+    # `contents: read` — read the source repository
     # `id-token: write` — Octopass token for mirror push
     permissions:
       actions: write
+      contents: read
+      id-token: write
+
+  release-public:
+    # Creates the GitHub Release on the public mirror after the mirror push.
+    # The github-release environment (required reviewers: extensions team,
+    # managed by terraform-github) pauses the job until a reviewer approves,
+    # so a release never goes public unattended.
+    needs: [tag, test, mirror]
+    uses: AdGuardSoftwareLimited/actions/.github/workflows/create-gh-release.yml@master
+    with:
+      team: extensions
+      target_repo: AdguardTeam/go-webext
+      tag_name: ${{ needs.tag.outputs.tag }}
+      body: ${{ needs.tag.outputs.changelog }}
+      environment: github-release
+    secrets: inherit
+    # `contents: write` — create the GitHub Release on the public repo
+    # `id-token: write` — Octopass token for the target repository
+    permissions:
       contents: write
       id-token: write
 
@@ -76,7 +115,7 @@ jobs:
     # without reacting to a cancelled run; a skipped `tag` (non-release PR
     # close) stays silent and a failed `tag` is reported with an `unknown`
     # version.
-    needs: [tag, test, mirror-and-release]
+    needs: [tag, test, gh-release, mirror, release-public]
     if: ${{ !cancelled() && needs.tag.result != 'skipped' }}
     runs-on: team-extensions
     steps:
@@ -85,17 +124,18 @@ jobs:
         env:
           TAG: ${{ needs.tag.outputs.tag || 'unknown' }}
           BUILD_RESULT: ${{ needs.test.result }}
-          RELEASE_RESULT: ${{ needs.mirror-and-release.result }}
+          PRIVATE_RELEASE_RESULT: ${{ needs.gh-release.result }}
+          RELEASE_RESULT: ${{ needs.release-public.result }}
         run: |
           set -euo pipefail
           run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          if [ "$BUILD_RESULT" = "success" ] && [ "$RELEASE_RESULT" = "success" ]; then
-            printf 'text=:white_check_mark: *@adguard/go-webext* *%s* released — <%s|view run>\n' \
+          if [ "$BUILD_RESULT" = "success" ] && [ "$PRIVATE_RELEASE_RESULT" = "success" ] && [ "$RELEASE_RESULT" = "success" ]; then
+            printf 'text=:white_check_mark: *@adguard/go-webext* *%s* released (private repo + public mirror) — <%s|view run>\n' \
               "$TAG" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=good" >> "$GITHUB_OUTPUT"
           else
-            printf 'text=:x: *@adguard/go-webext* *%s* release failed (build: %s, release: %s) — <%s|run>\n' \
-              "$TAG" "$BUILD_RESULT" "$RELEASE_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
+            printf 'text=:x: *@adguard/go-webext* *%s* release failed (build: %s, private release: %s, release: %s) — <%s|run>\n' \
+              "$TAG" "$BUILD_RESULT" "$PRIVATE_RELEASE_RESULT" "$RELEASE_RESULT" "$run_url" >> "$GITHUB_OUTPUT"
             echo "color=danger" >> "$GITHUB_OUTPUT"
           fi
       - name: Send Slack notification
