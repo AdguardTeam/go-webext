@@ -89,7 +89,9 @@ notification in a single workflow.
 | `pull_request: [closed]` | Auto-fires when a release PR is merged |
 | `workflow_dispatch` with ref input | Manual re-run of failed release |
 
-Jobs (`tag` → `test` are serial; `approve-release` gates the public side; `gh-release` and the mirror path then run in order):
+Jobs (`tag` → `test` are serial; `gh-release` runs in parallel with the
+`approve-release` hold; `mirror` and `release-public` run only after the
+approval):
 
 | Job | Runner | Purpose |
 |---|---|---|

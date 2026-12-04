@@ -62,6 +62,7 @@ jobs:
       team: extensions
       tag_name: ${{ needs.tag.outputs.tag }}
       body: ${{ needs.tag.outputs.changelog }}
+      prerelease: ${{ needs.tag.outputs.prerelease == 'true' }}
     # `contents: write` — create the release
     permissions:
       contents: write
@@ -111,17 +112,16 @@ jobs:
       target_repo: AdguardTeam/go-webext
       tag_name: ${{ needs.tag.outputs.tag }}
       body: ${{ needs.tag.outputs.changelog }}
+      prerelease: ${{ needs.tag.outputs.prerelease == 'true' }}
     secrets: inherit
-    # `contents: write` — create the GitHub Release on the public repo
     # `id-token: write` — Octopass token for the target repository
     permissions:
-      contents: write
       id-token: write
 
   notify:
     name: Notify
     # `test` runs lint, tests and `go build` (target `build-output`). It must
-    # be in `needs`: a build failure otherwise leaves mirror-and-release
+    # be in `needs`: a build failure otherwise leaves the public jobs
     # skipped and this success-only job silent. `!cancelled()` reports failures
     # without reacting to a cancelled run; a skipped `tag` (non-release PR
     # close) stays silent and a failed `tag` is reported with an `unknown`
