@@ -54,7 +54,9 @@ build breaks early.
 
 Mirrors code from the private repo to the public mirror
 (`AdguardTeam/go-webext`) on every push to `master`, using the shared
-`mirror.yml` workflow from `AdGuardSoftwareLimited/actions`.
+`mirror.yml` workflow from `AdGuardSoftwareLimited/actions`. It pushes
+branches and notes only: release tags are pushed by the post-approval `mirror`
+job in `publish-release.yml`.
 
 ### Prepare Release (`prepare-release.yml`)
 
@@ -89,7 +91,7 @@ notification in a single workflow.
 | `pull_request: [closed]` | Auto-fires when a release PR is merged |
 | `workflow_dispatch` with ref input | Manual re-run of failed release |
 
-Jobs (`tag` → `test` are serial; `gh-release` runs in parallel with the
+Jobs (`tag` → `test` are serial; `gh-release` runs before the
 `approve-release` hold; `mirror` and `release-public` run only after the
 approval):
 

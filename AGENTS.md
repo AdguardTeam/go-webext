@@ -51,7 +51,7 @@ The package is developed in the private repository
 ├── .github/
 │   └── workflows/
 │       ├── build.yml              # CI test, lint, build on PRs
-│       ├── mirror.yml             # Mirror to public repo on push to master
+│       ├── mirror.yml             # Mirror branches/notes on push to master (tags after approval)
 │       ├── prepare-release.yml    # Release PR creation
 │       └── publish-release.yml    # Auto-tag + release pipeline
 ├── README.md                  # User-facing documentation
