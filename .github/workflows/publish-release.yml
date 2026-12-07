@@ -64,8 +64,10 @@ jobs:
       body: ${{ needs.tag.outputs.changelog }}
       prerelease: ${{ needs.tag.outputs.prerelease == 'true' }}
     # `contents: write` — create the release
+    # `id-token: write` — create-gh-release.yml declares it for the Octopass OIDC token
     permissions:
       contents: write
+      id-token: write
 
   approve-release:
     # The public side of the release waits here for the github-release
