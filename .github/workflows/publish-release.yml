@@ -1,10 +1,5 @@
 name: Publish release
 
-description: >-
-  Tags the release commit, lints, tests, and builds via Docker, creates an
-  assetless GitHub Release in this private repository, mirrors to the public
-  repo, creates the public GitHub Release after approval, and notifies Slack.
-
 on:
   # Release PRs are always internal (created by prepare-release.yml).
   pull_request:
