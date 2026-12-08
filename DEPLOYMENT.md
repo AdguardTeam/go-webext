@@ -19,6 +19,7 @@ on the mirror continues as before, now gated by the `github-release` approval.
   - [Mirror (`mirror.yml`)](#mirror-mirroryml)
   - [Prepare Release (`prepare-release.yml`)](#prepare-release-prepare-releaseyml)
   - [Publish Release (`publish-release.yml`)](#publish-release-publish-releaseyml)
+  - [Cleanup Merged Branch](#cleanup-merged-branch-cleanup-merged-branchyml)
 - [Release Process](#release-process)
   - [Step-by-Step](#step-by-step)
   - [Pipeline Stages](#pipeline-stages)
@@ -107,6 +108,16 @@ approval):
 
 There is no npm publish step — `go-webext` is a Go module. Consumers install
 it via `go install github.com/adguardteam/go-webext@v{version}`.
+
+### Cleanup Merged Branch (`cleanup-merged-branch.yml`)
+
+- **Trigger**: `pull_request: [closed]`; the callee deletes only merged heads.
+- **Callee**: `AdGuardSoftwareLimited/ext-shared-actions/.github/workflows/delete-merged-branch.yml@master`.
+- **Permissions**: workflow-level `contents: read`, job-level `contents: write`.
+- **Behavior**: deletes the merged PR head branch unless it matches the callee
+  default keep-list `(release|hotfix|master$)`, skips fork heads, and refuses to
+  delete a branch that moved past the merged head. `delete_branch_on_merge`
+  stays `false`.
 
 ## Release Process
 
