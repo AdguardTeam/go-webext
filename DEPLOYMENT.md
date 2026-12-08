@@ -8,8 +8,9 @@ The package is developed in the private repository
 `AdGuardSoftwareLimited/ext-go-webext` and mirrored to the public repository
 `AdguardTeam/go-webext`. The Go module path
 (`github.com/adguardteam/go-webext`) points to the public mirror so that
-`go install` works for external consumers. GitHub Releases are created on the
-public mirror.
+`go install` works for external consumers. From this change onward the private
+release of record in this repository is new (forward-only); the public release
+on the mirror continues as before, now gated by the `github-release` approval.
 
 ## Table of Contents
 
@@ -53,7 +54,9 @@ build breaks early.
 
 Mirrors code from the private repo to the public mirror
 (`AdguardTeam/go-webext`) on every push to `master`, using the shared
-`mirror.yml` workflow from `AdGuardSoftwareLimited/actions`.
+`mirror.yml` workflow from `AdGuardSoftwareLimited/actions`. It pushes
+branches and notes only: release tags are pushed by the post-approval `mirror`
+job in `publish-release.yml`.
 
 ### Prepare Release (`prepare-release.yml`)
 
@@ -88,13 +91,18 @@ notification in a single workflow.
 | `pull_request: [closed]` | Auto-fires when a release PR is merged |
 | `workflow_dispatch` with ref input | Manual re-run of failed release |
 
-Jobs (sequential, each depends on the previous):
+Jobs (`tag` → `test` are serial; `gh-release` runs before the
+`approve-release` hold; `mirror` and `release-public` run only after the
+approval):
 
 | Job | Runner | Purpose |
 |---|---|---|
 | `tag` | `team-extensions` (shared workflow) | Parse CHANGELOG, create `v{version}` tag |
 | `test` | `team-extensions` | Lint, test, and build via Docker (only on merged release-bump PRs or manual dispatch) |
-| `mirror-and-release` | `team-extensions` (shared workflow) | Mirror tag to public repo, create assetless GitHub Release |
+| `gh-release` | `team-extensions` (shared workflow) | Create the assetless GitHub Release of record in this repository |
+| `approve-release` | `team-extensions` | Hold the public side until an extensions-team reviewer approves the deployment in the `github-release` environment |
+| `mirror` | `team-extensions` (shared workflow) | Mirror the tag to the public repo (after the approval) |
+| `release-public` | `team-extensions` (shared workflow) | Create the assetless public GitHub Release (after the mirror and the private release) |
 | `notify` | `team-extensions` (shared action) | Slack notification of success or failure |
 
 There is no npm publish step — `go-webext` is a Go module. Consumers install
@@ -109,7 +117,7 @@ it via `go install github.com/adguardteam/go-webext@v{version}`.
 | 1 | Developer | Go to **Actions → Prepare release → Run workflow**, enter tag (e.g., `v0.5.0`) |
 | 2 | CI | Opens PR: `release-bump/v0.5.0` → `master` with finalized `CHANGELOG.md` |
 | 3 | Reviewer | Review the PR body (shows changelog section), approve, merge |
-| 4 | CI | `publish-release.yml` auto-fires: creates tag `v0.5.0` → lint → test + build → mirror + GitHub Release → Slack |
+| 4 | CI | `publish-release.yml` auto-fires: creates tag `v0.5.0` → lint → test + build → private release → waits for an extensions-team approval on the `github-release` environment → mirror + public release → Slack. A rejected approval cancels the public side and keeps the private release |
 | 5 | Developer | Verify the version is installable: `go install github.com/adguardteam/go-webext@v0.5.0` |
 <!-- markdownlint-disable MD029 -->
 
@@ -128,21 +136,24 @@ Prepare release (manual)
   Publish release (auto)
      │
      ▼
-  tag → test → mirror-and-release → notify
+  tag → test → gh-release → approve-release (extensions-team approval)
+         → mirror → release-public → notify
 ```
 <!-- markdownlint-enable MD029 -->
 
 ## Notifications
 
 The `notify` job posts the release outcome to Slack via the shared
-`AdGuardSoftwareLimited/actions/actions/slack` action.
+`AdGuardSoftwareLimited/actions/actions/slack` action. Releases are
+forward-only: the private release appeared with the first release after the
+change; older versions are not backfilled.
 
 | Parameter | Value |
 |---|---|
 | **Channel** | `#adguard-extension-vcs` |
 | **Product name** | `@adguard/go-webext` |
 | **Success message** | `:white_check_mark: … released` (`color=good`) |
-| **Failure message** | `:x: … release failed (build: …, release: …)` (`color=danger`) |
+| **Failure message** | `:x: … release failed (build: …, approval: …, private release: …, mirror: …, release: …)` (`color=danger`) |
 
 A failed `tag` is also reported, with an `unknown` version. A skipped `tag`
 (for example, a non-release PR close) stays silent. The job runs on failure or
