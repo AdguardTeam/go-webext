@@ -47,6 +47,36 @@ jobs:
       - name: Test and build
         run: DOCKER_BUILDKIT=1 docker build --progress plain --target build-output .
 
+      # Show the reviewer what the release contains before anything that
+      # follows can run. The preview sits in this job, so `gh-release` (the
+      # private release of record) and the `approve-release` gate for the
+      # public side (`github-release` environment) both wait for it: the three
+      # annotations and the "### Release contents" summary are on the run page
+      # before anyone approves. The shared action maps every input to `env:`,
+      # so tag- and changelog-derived strings are never interpolated into the
+      # shell; `extra-summary-rows` is the exception — it renders raw, so it
+      # stays trusted configuration (approval, job names, coverage). A real
+      # failure stops the release on purpose: the public side must not be
+      # approved without the preview.
+      - name: Show release contents
+        uses: AdGuardSoftwareLimited/ext-shared-actions/.github/actions/show-release-contents@master
+        with:
+          # Plain semver parsed from CHANGELOG.md by the tag job.
+          version: ${{ needs.tag.outputs.version }}
+          tag: ${{ needs.tag.outputs.tag }}
+          # The `tag` job runs before this one and has already created the tag,
+          # so the changelog link resolves for the reviewer. The notes are the
+          # same changelog section the GitHub Releases use as their body.
+          notes: ${{ needs.tag.outputs.changelog }}
+          # No files: the release is assetless (see the Coverage row).
+          changelog-path: CHANGELOG.md
+          changelog-ref: ${{ needs.tag.outputs.tag }}
+          product: '@adguard/go-webext'
+          extra-summary-rows: |
+            | Approval | `github-release` environment (the `approve-release` job, Extensions team reviewers) gates the public side: `mirror` and `release-public` |
+            | Not gated | `tag` (git tag push) and `test` (lint, test, build) complete before this preview; `gh-release` (private release of record) has no environment and waits for this job; `notify` runs regardless of the approval |
+            | Coverage | Assetless release: the CLI ships from source as the Go module `github.com/adguardteam/go-webext` (`go install github.com/adguardteam/go-webext@<tag>`); the `test` job verifies the build in Docker (`build-output`) without publishing it, and neither the private release of record nor the public mirror release attaches assets. The file list is empty on purpose |
+
   gh-release:
     # Creates the GitHub Release in this private repository (the release of
     # record). Assetless, like the public release: the CLI ships from source.
