@@ -23,6 +23,7 @@ on the mirror continues as before, now gated by the `github-release` approval.
 - [Release Process](#release-process)
   - [Step-by-Step](#step-by-step)
   - [Pipeline Stages](#pipeline-stages)
+  - [Release contents preview](#release-contents-preview)
 - [Notifications](#notifications)
 - [Environment Variables](#environment-variables)
 - [Troubleshooting](#troubleshooting)
@@ -99,7 +100,7 @@ approval):
 | Job | Runner | Purpose |
 |---|---|---|
 | `tag` | `team-extensions` (shared workflow) | Parse CHANGELOG, create `v{version}` tag |
-| `test` | `team-extensions` | Lint, test, and build via Docker (only on merged release-bump PRs or manual dispatch) |
+| `test` | `team-extensions` | Lint, test, and build via Docker, then show the release contents preview (only on merged release-bump PRs or manual dispatch) |
 | `gh-release` | `team-extensions` (shared workflow) | Create the assetless GitHub Release of record in this repository |
 | `approve-release` | `team-extensions` | Hold the public side until an extensions-team reviewer approves the deployment in the `github-release` environment |
 | `mirror` | `team-extensions` (shared workflow) | Mirror the tag to the public repo (after the approval) |
@@ -128,7 +129,7 @@ it via `go install github.com/adguardteam/go-webext@v{version}`.
 | 1 | Developer | Go to **Actions → Prepare release → Run workflow**, enter tag (e.g., `v0.5.0`) |
 | 2 | CI | Opens PR: `release-bump/v0.5.0` → `master` with finalized `CHANGELOG.md` |
 | 3 | Reviewer | Review the PR body (shows changelog section), approve, merge |
-| 4 | CI | `publish-release.yml` auto-fires: creates tag `v0.5.0` → lint → test + build → private release → waits for an extensions-team approval on the `github-release` environment → mirror + public release → Slack. A rejected approval cancels the public side and keeps the private release |
+| 4 | CI | `publish-release.yml` auto-fires: creates tag `v0.5.0` → lint → test + build → release contents preview → private release → waits for an extensions-team approval on the `github-release` environment (read the preview first) → mirror + public release → Slack. A rejected approval cancels the public side and keeps the private release |
 | 5 | Developer | Verify the version is installable: `go install github.com/adguardteam/go-webext@v0.5.0` |
 <!-- markdownlint-disable MD029 -->
 
@@ -147,10 +148,51 @@ Prepare release (manual)
   Publish release (auto)
      │
      ▼
-  tag → test → gh-release → approve-release (extensions-team approval)
+  tag → test (lint, test, build, release preview) → gh-release
+         → approve-release (extensions-team approval)
          → mirror → release-public → notify
 ```
 <!-- markdownlint-enable MD029 -->
+
+### Release contents preview
+
+The `test` job ends with the shared [`show-release-contents`] action from
+`ext-shared-actions` (maintained there; tracked at `master` by project
+convention). It prints the `Release contents` / `Release notes` / `Changelog`
+annotations and the `### Release contents` job summary, so a reviewer sees the
+version, tag, files, changelog excerpt, and gates on the run page before
+approving the `github-release` environment. The approval dialog itself does
+not show them.
+
+Inputs:
+
+- `version` and `tag` — outputs of the `tag` job. The version is the plain
+  semver parsed from `CHANGELOG.md`; the `tag` job runs before `test` and has
+  already created the tag.
+- `notes` — the changelog section from the `tag` job, the same text the
+  private and public GitHub Releases use as their body.
+- `changelog-path` and `changelog-ref` — `CHANGELOG.md` at the tag, which
+  exists before `test` starts.
+- `product` — `@adguard/go-webext`.
+- `files` — not passed. The release is assetless: the CLI ships from source as
+  the Go module `github.com/adguardteam/go-webext`, and the `test` job
+  compiles the binary in Docker (`build-output`) without publishing it. The
+  `Coverage` row states this, and the `Release contents` annotation reads
+  `files: none`.
+- `extra-summary-rows` — the approval gate, the ungated jobs, and the coverage
+  text. The action renders these rows raw, so they stay trusted configuration.
+
+The step is fail-closed: if it fails, `test` fails, so `gh-release` and
+`approve-release` do not run and nobody approves the public side without the
+preview. The `tag` job has already created and pushed the tag here, and
+`mirror.yml` pushed the release commit to the mirror on merge; only the tag
+push to the public mirror and both GitHub Releases are held back. Fix the
+cause and follow the "Re-running a failed release" steps below with the
+release tag as the `ref`. An empty changelog section only warns and drops the
+`Release notes` annotation; the other annotations and the summary remain.
+
+[`show-release-contents`]:
+  https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents
 
 ## Notifications
 
@@ -193,8 +235,28 @@ Check that `CHANGELOG.md` has a `## [Unreleased]` section at the top.
 The `create-release-pr` workflow requires this to finalize the
 changelog.
 
+**Release contents preview fails**
+
+The `Show release contents` step at the end of `test` fails the job, so
+`gh-release` and `approve-release` are skipped and no approval is requested.
+The `tag` job has already created and pushed the tag here, and `mirror.yml`
+pushed the release commit to the mirror on merge; only the tag push to the
+public mirror and both GitHub Releases are held back. Fix the reported error
+in the workflow or the shared action, then follow the "Re-running a failed
+release" steps below with the release tag as the `ref`: start a new run,
+because a re-run reuses the original commit and workflow file.
+
 **Re-running a failed release**
 
 If `publish-release.yml` fails after the tag was created, go to
-**Actions → Publish release → Run workflow** and enter the ref (e.g.,
-`v0.5.0` or a commit SHA). This manually triggers the release pipeline.
+**Actions → Publish release → Run workflow** and enter the release tag as
+the ref (e.g., `v0.5.0`; a commit SHA also works). This manually triggers the
+release pipeline. Always pass the ref after a failed release: a manual run
+without it reads `CHANGELOG.md` from `master` and retags from there.
+
+The run takes the workflow file from the dispatch's git ref (the **Use
+workflow from** selector), not from the workflow's `ref` input. A dispatch
+made at the release tag replays the pre-fix workflow. Start the dispatch from
+the branch that carries the workflow fix (for example, `master` once the
+workflow fix is merged), and put the release tag in the workflow's `ref`
+input.
