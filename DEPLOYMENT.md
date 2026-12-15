@@ -184,9 +184,11 @@ Inputs:
 
 The step is fail-closed: if it fails, `test` fails, so `gh-release` and
 `approve-release` do not run and nobody approves the public side without the
-preview. The tag already exists and nothing is mirrored or released; fix the
-cause and re-run the workflow. An empty changelog section only warns and drops
-the `Release notes` annotation; the other annotations and the summary remain.
+preview. `mirror.yml` already pushed the release commit to the mirror on
+merge; only the tag and both GitHub Releases are held back. Fix the cause and
+follow the "Re-running a failed release" steps below with the release tag as
+the `ref`. An empty changelog section only warns and drops the
+`Release notes` annotation; the other annotations and the summary remain.
 
 [`show-release-contents`]:
   https://github.com/AdGuardSoftwareLimited/ext-shared-actions/tree/master/.github/actions/show-release-contents
@@ -236,12 +238,16 @@ changelog.
 
 The `Show release contents` step at the end of `test` fails the job, so
 `gh-release` and `approve-release` are skipped and no approval is requested.
-The tag already exists and nothing is mirrored or released. Fix the reported
-error in the workflow or the shared action and start a new run at the fixed
-ref: a re-run reuses the original commit and workflow file.
+`mirror.yml` already pushed the release commit to the mirror on merge; only
+the tag and both GitHub Releases are held back. Fix the reported error in the
+workflow or the shared action, then follow the "Re-running a failed release"
+steps below with the release tag as the `ref`: start a new run, because a
+re-run reuses the original commit and workflow file.
 
 **Re-running a failed release**
 
 If `publish-release.yml` fails after the tag was created, go to
-**Actions → Publish release → Run workflow** and enter the ref (e.g.,
-`v0.5.0` or a commit SHA). This manually triggers the release pipeline.
+**Actions → Publish release → Run workflow** and enter the release tag as
+the ref (e.g., `v0.5.0`; a commit SHA also works). This manually triggers the
+release pipeline. Always pass the ref after a failed release: a manual run
+without it reads `CHANGELOG.md` from `master` and retags from there.
