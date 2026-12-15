@@ -184,10 +184,11 @@ Inputs:
 
 The step is fail-closed: if it fails, `test` fails, so `gh-release` and
 `approve-release` do not run and nobody approves the public side without the
-preview. `mirror.yml` already pushed the release commit to the mirror on
-merge; only the tag and both GitHub Releases are held back. Fix the cause and
-follow the "Re-running a failed release" steps below with the release tag as
-the `ref`. An empty changelog section only warns and drops the
+preview. The `tag` job has already created and pushed the tag here, and
+`mirror.yml` pushed the release commit to the mirror on merge; only the tag
+push to the public mirror and both GitHub Releases are held back. Fix the
+cause and follow the "Re-running a failed release" steps below with the
+release tag as the `ref`. An empty changelog section only warns and drops the
 `Release notes` annotation; the other annotations and the summary remain.
 
 [`show-release-contents`]:
@@ -238,11 +239,12 @@ changelog.
 
 The `Show release contents` step at the end of `test` fails the job, so
 `gh-release` and `approve-release` are skipped and no approval is requested.
-`mirror.yml` already pushed the release commit to the mirror on merge; only
-the tag and both GitHub Releases are held back. Fix the reported error in the
-workflow or the shared action, then follow the "Re-running a failed release"
-steps below with the release tag as the `ref`: start a new run, because a
-re-run reuses the original commit and workflow file.
+The `tag` job has already created and pushed the tag here, and `mirror.yml`
+pushed the release commit to the mirror on merge; only the tag push to the
+public mirror and both GitHub Releases are held back. Fix the reported error
+in the workflow or the shared action, then follow the "Re-running a failed
+release" steps below with the release tag as the `ref`: start a new run,
+because a re-run reuses the original commit and workflow file.
 
 **Re-running a failed release**
 
@@ -251,3 +253,10 @@ If `publish-release.yml` fails after the tag was created, go to
 the ref (e.g., `v0.5.0`; a commit SHA also works). This manually triggers the
 release pipeline. Always pass the ref after a failed release: a manual run
 without it reads `CHANGELOG.md` from `master` and retags from there.
+
+The run takes the workflow file from the dispatch's git ref (the **Use
+workflow from** selector), not from the workflow's `ref` input. A dispatch
+made at the release tag replays the pre-fix workflow. Start the dispatch from
+the branch that carries the workflow fix (for example, `master` once the
+workflow fix is merged), and put the release tag in the workflow's `ref`
+input.
