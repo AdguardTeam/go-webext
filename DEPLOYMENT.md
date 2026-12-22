@@ -15,7 +15,7 @@ on the mirror continues as before, now gated by the `github-release` approval.
 ## Table of Contents
 
 - [CI/CD Workflows](#cicd-workflows)
-  - [Build (`build.yml`)](#build-buildyml)
+  - [CI (`ci.yml`)](#ci-ciyml)
   - [Mirror (`mirror.yml`)](#mirror-mirroryml)
   - [Prepare Release (`prepare-release.yml`)](#prepare-release-prepare-releaseyml)
   - [Publish Release (`publish-release.yml`)](#publish-release-publish-releaseyml)
@@ -32,25 +32,29 @@ on the mirror continues as before, now gated by the `github-release` approval.
 
 All workflows live in `.github/workflows/`.
 
-### Build (`build.yml`)
+### CI (`ci.yml`)
 
 Runs on every pull request and push to `master`.
 
 | Trigger | Purpose |
 |---|---|
-| `pull_request` | Lint, test, and verify build on PRs |
-| `push` to `master` | Lint, test, and verify build on merge |
+| `pull_request` | Lint and test on PRs |
+| `push` to `master` | Lint and test on merge |
 
-Jobs (run in parallel):
+The workflow has a single job:
 
-| Job | Purpose |
-|---|---|
-| `test` | Run tests via Docker (`docker build --target test-output`) |
-| `lint` | Run linters via Docker (`docker build --target lint-output`) |
-| `build` | Verify the binary compiles via Docker (`docker build --target build-output`) |
+| Job | Check name | Purpose |
+|---|---|---|
+| `test` | `all-tests-passed` | Run linters and tests via Docker |
 
-The binary is not published by this workflow — it is only compiled to catch
-build breaks early.
+Steps in the `test` job:
+
+| Step | Docker target | What it runs |
+|---|---|---|
+| `Lint via Docker` | `lint-output` | `golangci-lint run -v` |
+| `Build and test via Docker` | `test-output` | `go test -race ./...` |
+
+The binary is not published by this workflow.
 
 ### Mirror (`mirror.yml`)
 

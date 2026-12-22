@@ -50,7 +50,7 @@ The package is developed in the private repository
 │   └── urlutil/               # URL utility functions
 ├── .github/
 │   └── workflows/
-│       ├── build.yml                 # CI test, lint, build on PRs
+│       ├── ci.yml                    # CI lint and tests on PRs and master
 │       ├── cleanup-merged-branch.yml # Delete merged PR head branches (keep-list)
 │       ├── mirror.yml                # Mirror branches/notes on push to master (no tags)
 │       ├── prepare-release.yml       # Release PR creation
@@ -58,7 +58,8 @@ The package is developed in the private repository
 ├── README.md                  # User-facing documentation
 ├── DEVELOPMENT.md             # Local development setup guide
 ├── DEPLOYMENT.md              # Deployment and release process
-└── CHANGELOG.md               # Release history
+├── CHANGELOG.md               # Release history
+└── SECURITY.md                # Security policy and vulnerability reporting
 ```
 
 ## Build And Test Commands

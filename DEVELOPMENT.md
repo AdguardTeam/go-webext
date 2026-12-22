@@ -103,8 +103,8 @@ go test -race ./...
 
 ### Branching
 
-The CI pipeline (GitHub Actions) automatically runs the `build.yml` workflow
-(test, lint, build) for pull requests. Create a feature branch, push it, and
+The CI pipeline (GitHub Actions) automatically runs the `ci.yml` workflow
+(lint and tests) for pull requests. Create a feature branch, push it, and
 open a PR.
 
 ### Before committing
@@ -139,14 +139,16 @@ in [AGENTS.md](AGENTS.md). Key points:
 
 ### CI pipeline
 
-The GitHub Actions `build.yml` workflow runs three jobs on every pull request
-and push to `master`, each via Docker:
+The GitHub Actions `ci.yml` workflow runs one `test` job on every pull request
+and push to `master`; the job reports the check `all-tests-passed`. It has two
+steps, both via Docker:
 
-1. **Test** — `go test -race ./...` in `golang:1.26.1` Docker image
-2. **Lint** — `golangci-lint run -v` in `golangci/golangci-lint:v2.10.1` image
-3. **Build** — verifies the binary compiles
+1. **Lint via Docker** — runs `golangci-lint run -v` in the
+   `golangci/golangci-lint:v2.10.1` image (target `lint-output`)
+2. **Build and test via Docker** — runs `go test -race ./...` in the
+   `golang:1.26.1` image (target `test-output`)
 
-Builds are created automatically for pull requests.
+There is no separate build job. This workflow does not publish the binary.
 
 ## Common Tasks
 
@@ -207,3 +209,4 @@ mutable state between test cases.
   setup
 - [AGENTS.md](AGENTS.md) — code guidelines, architecture, project structure
 - [CHANGELOG.md](CHANGELOG.md) — release history
+- [SECURITY.md](SECURITY.md) — security policy and vulnerability reporting

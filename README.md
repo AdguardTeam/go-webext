@@ -297,3 +297,4 @@ Sign options:
 - [Deployment and configuration](DEPLOYMENT.md) — release process
 - [Changelog](CHANGELOG.md) — release history
 - [LLM agent rules](AGENTS.md) — project context for AI agents
+- [Security policy](SECURITY.md) — vulnerability reporting and scope
